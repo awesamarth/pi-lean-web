@@ -10,8 +10,8 @@ pi install npm:pi-lean-web
 
 **`web_search`** takes one or more queries and runs them in parallel. Filters: `recency` (day, week, month, year) and `domains` (`-site.com` excludes).
 - If your current model is on a ChatGPT plan (`openai-codex`, or `openai` with Sign in with ChatGPT), it uses OpenAI's hosted search and returns a short cited answer.
-- Otherwise it uses Exa's public endpoint, with no key needed. Set `EXA_API_KEY` for higher limits.
-- If one backend fails, the other is tried.
+- Otherwise it uses keyless endpoints, in this order: Exa, Tavily, TinyFish (the same keyless modes OpenCode uses). Set `EXA_API_KEY` for higher Exa limits.
+- If one backend fails or is rate-limited, the next is tried; OpenAI comes last when you're not on a ChatGPT plan.
 
 **`web_fetch`** takes up to 10 URLs and returns them as markdown.
 - **Docs sites:** markdown is requested first; many docs sites (Mintlify, Cloudflare, Vercel) send it directly.

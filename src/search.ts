@@ -1,5 +1,6 @@
-// Web search with no API keys: OpenAI's hosted web_search on a ChatGPT plan, else Exa's
-// public MCP endpoint (or Exa's API when EXA_API_KEY is set). Each falls back to the other.
+// Web search with no API keys: OpenAI's hosted web_search on a ChatGPT plan, then the keyless
+// endpoints of Exa (or its API when EXA_API_KEY is set), Tavily and TinyFish, each falling
+// back to the next. The keyless modes are the ones OpenCode uses; they share a free quota.
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export interface SearchOptions {
@@ -19,11 +20,14 @@ const TIMEOUT_MS = 60_000;
 export async function search(ctx: ExtensionContext, query: string, opts: SearchOptions, signal?: AbortSignal): Promise<SearchResult> {
 	const model = ctx.model;
 	const onPlan = model?.provider === "openai-codex" || (model?.provider === "openai" && ctx.modelRegistry.isUsingOAuth(model));
-	const order = onPlan ? ["openai", "exa"] : ["exa", "openai"];
+	const keyless = ["exa", "tavily", "tinyfish"];
+	const order = onPlan ? ["openai", ...keyless] : [...keyless, "openai"];
 	const errors: string[] = [];
 	for (const provider of order) {
 		try {
-			if (provider === "exa") return { provider: "exa", text: await exa(query, opts, signal) };
+			if (provider === "exa") return { provider, text: await exa(query, opts, signal) };
+			if (provider === "tavily") return { provider, text: await tavily(query, opts, signal) };
+			if (provider === "tinyfish") return { provider, text: await tinyfish(query, opts, signal) };
 			const target = await openaiTarget(ctx);
 			if (!target) continue;
 			return { provider: `openai (${target.model})`, text: await openai(target, query, opts, signal) };
@@ -48,7 +52,7 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
 
 // ---------------------------------------------------------------- Exa
 
-interface ExaHit {
+interface Hit {
 	title?: string;
 	url: string;
 	publishedDate?: string;
@@ -75,11 +79,11 @@ async function exa(query: string, opts: SearchOptions, signal?: AbortSignal): Pr
 			signal: withTimeout(signal),
 		});
 		if (!res.ok) throw new Error(`Exa API HTTP ${res.status}`);
-		return formatHits(((await res.json()) as { results: ExaHit[] }).results);
+		return formatHits(((await res.json()) as { results: Hit[] }).results);
 	}
 	try {
 		const text = await exaMcp("web_search_advanced_exa", { ...args, enableHighlights: true, textMaxCharacters: 1 }, signal);
-		return formatHits((JSON.parse(text) as { results: ExaHit[] }).results);
+		return formatHits((JSON.parse(text) as { results: Hit[] }).results);
 	} catch (err) {
 		if (signal?.aborted) throw err;
 		// The basic tool takes only query and numResults; fold the filters into the query.
@@ -88,38 +92,78 @@ async function exa(query: string, opts: SearchOptions, signal?: AbortSignal): Pr
 	}
 }
 
-async function exaMcp(tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
-	const res = await fetch(`https://mcp.exa.ai/mcp?tools=${tool}`, {
+const exaMcp = (tool: string, args: Record<string, unknown>, signal?: AbortSignal) =>
+	mcpCall("Exa", `https://mcp.exa.ai/mcp?tools=${tool}`, tool, args, {}, signal);
+
+/** One stateless JSON-RPC tools/call; these servers need no initialize handshake. */
+async function mcpCall(name: string, url: string, tool: string, args: Record<string, unknown>, headers: Record<string, string>, signal?: AbortSignal): Promise<string> {
+	const res = await fetch(url, {
 		method: "POST",
-		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
 		body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }),
 		signal: withTimeout(signal),
 	});
-	if (res.status === 429) throw new Error("Exa rate limit; set EXA_API_KEY for more");
-	if (!res.ok) throw new Error(`Exa HTTP ${res.status}`);
+	if (res.status === 429) throw new Error(`${name} rate limit`);
+	if (!res.ok) throw new Error(`${name} HTTP ${res.status}`);
 	const body = await res.text();
 	const line = body.split("\n").find((l) => l.startsWith("data: ") && /"(result|error)"/.test(l));
 	const msg = JSON.parse(line ? line.slice(6) : body) as {
 		error?: { message?: string };
 		result?: { isError?: boolean; _meta?: Record<string, unknown>; content?: { type: string; text?: string }[] };
 	};
-	if (msg.error) throw new Error(msg.error.message ?? "Exa error");
-	if (msg.result?._meta?.["ai.exa/rateLimited"]) throw new Error("Exa rate limit; set EXA_API_KEY for more");
+	if (msg.error) throw new Error(msg.error.message ?? `${name} error`);
+	// Exa's free tier reports rate limits inside an HTTP 200.
+	if (msg.result?._meta?.["ai.exa/rateLimited"]) throw new Error(`${name} rate limit`);
 	const text = msg.result?.content?.find((c) => c.type === "text")?.text ?? "";
-	if (msg.result?.isError) throw new Error(text || "Exa error");
-	if (!text.trim()) throw new Error("Exa returned nothing");
+	if (msg.result?.isError) throw new Error(text || `${name} error`);
+	if (!text.trim()) throw new Error(`${name} returned nothing`);
 	return text;
 }
 
-function formatHits(hits: ExaHit[]): string {
+function formatHits(hits: Hit[]): string {
 	if (!hits?.length) throw new Error("no results");
 	return hits
 		.map((h, i) => {
-			const date = h.publishedDate ? ` (${h.publishedDate.slice(0, 10)})` : "";
+			const date = h.publishedDate ? ` (${/^\d{4}-\d\d-\d\d/.test(h.publishedDate) ? h.publishedDate.slice(0, 10) : h.publishedDate})` : "";
 			const snippet = (h.highlights?.join(" … ") || h.text || "").replace(/\s+/g, " ").trim().slice(0, 600);
 			return `${i + 1}. ${h.title?.trim() || h.url}${date}\n   ${h.url}${snippet ? `\n   ${snippet}` : ""}`;
 		})
 		.join("\n\n");
+}
+
+// ---------------------------------------------------------------- Tavily, TinyFish
+
+async function tavily(query: string, opts: SearchOptions, signal?: AbortSignal): Promise<string> {
+	const { include, exclude } = split(opts.domains);
+	const res = await fetch("https://api.tavily.com/search", {
+		method: "POST",
+		headers: { "Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless" },
+		body: JSON.stringify({
+			query,
+			search_depth: "basic",
+			max_results: opts.numResults,
+			...(include.length ? { include_domains: include } : {}),
+			...(exclude.length ? { exclude_domains: exclude } : {}),
+			...(opts.recency ? { time_range: opts.recency } : {}),
+		}),
+		signal: withTimeout(signal),
+	});
+	if (!res.ok) throw new Error(`Tavily HTTP ${res.status}`);
+	const { results } = (await res.json()) as { results?: { title?: string; url: string; content?: string; published_date?: string }[] };
+	return formatHits((results ?? []).map((r) => ({ title: r.title, url: r.url, text: r.content, publishedDate: r.published_date ?? undefined })));
+}
+
+async function tinyfish(query: string, opts: SearchOptions, signal?: AbortSignal): Promise<string> {
+	const { include, exclude } = split(opts.domains);
+	const args = {
+		query,
+		...(include.length ? { include_domains: include.join(",") } : {}),
+		...(exclude.length ? { exclude_domains: exclude.join(",") } : {}),
+		...(opts.recency ? { recency_minutes: DAYS[opts.recency] * 1440 } : {}),
+	};
+	const text = await mcpCall("TinyFish", "https://agent.tinyfish.ai/mcp", "search", args, { "X-TinyFish-Access-Mode": "keyless" }, signal);
+	const { results } = JSON.parse(text) as { results?: { title?: string; url: string; snippet?: string; date?: string }[] };
+	return formatHits((results ?? []).slice(0, opts.numResults).map((r) => ({ title: r.title, url: r.url, text: r.snippet, publishedDate: r.date })));
 }
 
 // ---------------------------------------------------------------- OpenAI
