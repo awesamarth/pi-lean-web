@@ -1,14 +1,33 @@
 {
-  "name": "pi-lean-web",
+  "name": "@awesamarth/pi-lean-web",
   "version": "0.1.0",
   "description": "web_search and web_fetch for Pi. No API keys, pages in one call, about 1% of pi-web-access's code.",
   "type": "module",
   "license": "MIT",
   "author": "Samarth Saxena",
-  "repository": { "type": "git", "url": "git+https://github.com/awesamarth/pi-lean-web.git" },
-  "keywords": ["pi-package", "pi", "pi-extension", "extension", "web", "search", "fetch"],
-  "pi": { "extensions": ["./src/index.ts"] },
-  "peerDependencies": { "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/awesamarth/pi-lean-web.git"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "extension",
+    "web",
+    "search",
+    "fetch"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
     "defuddle": "^0.19.13",
@@ -16,5 +35,9 @@
     "turndown": "^7.2.4",
     "unpdf": "^3.0.0"
   },
-  "files": ["src", "README.md", "LICENSE"]
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ]
 }
