@@ -32,7 +32,7 @@ Heavy modules load only on the first call that needs them.
 
 ## Compared with pi-web-access
 
-| | pi-web-access | pi-lean-web |
+| | pi-web-access | pi-lean-webaccess |
 |---|---|---|
 | Code | ~37,500 lines | ~780 lines |
 | Install | 76 MB | 18 MB |

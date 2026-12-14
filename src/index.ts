@@ -1,4 +1,4 @@
-// pi-lean-web: web_search and web_fetch for Pi. No API keys, no browser, no stored-result
+// pi-lean-webaccess: web_search and web_fetch for Pi. No API keys, no browser, no stored-result
 // round trips: pages come back in the first call, sharing one context budget.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
