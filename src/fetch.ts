@@ -17,7 +17,7 @@ export interface Page {
 }
 
 export const OUT_DIR = join(tmpdir(), "pi-lean-web");
-const UA = "pi-lean-web/0.1 (+https://github.com/awesamarth/pi-lean-web)";
+const UA = "pi-lean-web/0.1 (+https://github.com/awesamarth/pi-lean-webaccess)";
 const ACCEPT = "text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 25 * 1024 * 1024;

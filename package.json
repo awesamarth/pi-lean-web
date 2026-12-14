@@ -1,5 +1,5 @@
 {
-  "name": "@awesamarth/pi-lean-web",
+  "name": "pi-lean-webaccess",
   "version": "0.1.0",
   "description": "web_search and web_fetch for Pi. No API keys, pages in one call, about 1% of pi-web-access's code.",
   "type": "module",
@@ -7,7 +7,7 @@
   "author": "Samarth Saxena",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/awesamarth/pi-lean-web.git"
+    "url": "git+https://github.com/awesamarth/pi-lean-webaccess.git"
   },
   "keywords": [
     "pi-package",

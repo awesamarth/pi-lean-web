@@ -1,9 +1,9 @@
-# pi-lean-web
+# pi-lean-webaccess
 
 `web_search` and `web_fetch` for [Pi](https://pi.dev). No API keys, no browser, and pages come back in the first call.
 
 ```sh
-pi install npm:@awesamarth/pi-lean-web
+pi install npm:pi-lean-webaccess
 ```
 
 ## What it does

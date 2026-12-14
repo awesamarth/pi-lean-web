@@ -146,7 +146,7 @@ async function viaGh(slug: string, isPr: boolean, num: string, signal?: AbortSig
 
 async function viaRest(slug: string, num: string, signal?: AbortSignal): Promise<Thread | null> {
 	const get = async (path: string) => {
-		const res = await fetch(`https://api.github.com/repos/${slug}/${path}`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "pi-lean-web" }, signal });
+		const res = await fetch(`https://api.github.com/repos/${slug}/${path}`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "pi-lean-webaccess" }, signal });
 		if (!res.ok) return null;
 		return res.json();
 	};
